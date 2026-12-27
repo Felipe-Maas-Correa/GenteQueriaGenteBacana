@@ -1,5 +1,5 @@
 import { Reveal } from "@/components/shared/reveal"
-import { AdBanner, WithSideAd } from "@/features/ads/ads"
+import { AdBanner, WithSideAds } from "@/features/ads/ads"
 import { HomeFeed } from "@/features/news/components/public-views"
 
 export default function HomePage() {
@@ -7,9 +7,9 @@ export default function HomePage() {
     <>
       {/* Capa: montada no painel em Redação › Página inicial */}
       <AdBanner place="top" className="pb-0" />
-      <WithSideAd>
+      <WithSideAds>
         <HomeFeed />
-      </WithSideAd>
+      </WithSideAds>
 
       {/* Manifesto */}
       <section className="border-b border-primary-foreground/10 bg-primary text-primary-foreground">

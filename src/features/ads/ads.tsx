@@ -47,7 +47,7 @@ function loadAdsense(): Promise<void> {
 const sizeClass: Record<AdPlace, string> = {
   top: "h-[100px] w-[320px] md:h-[60px] md:w-[468px] lg:h-[90px] lg:w-[728px] xl:w-[970px]",
   bottom: "h-[250px] w-[300px] lg:h-[90px] lg:w-[728px] xl:w-[970px]",
-  side: "h-[250px] w-[300px] [@media(min-height:50rem)]:h-[600px]",
+  side: "h-[600px] w-[160px]",
 }
 
 function AdUnit({ place }: { place: AdPlace }) {
@@ -105,29 +105,36 @@ export function AdBanner({ place, className }: { place: "top" | "bottom"; classN
   )
 }
 
+/** Anúncio comprido na lateral, que acompanha a rolagem. */
+function SideAd() {
+  return (
+    <aside aria-label="Publicidade" className="pt-6 pb-16 print:hidden">
+      <div className="sticky top-[calc(var(--topbar-h)+0.5rem)]">
+        <AdUnit place="side" />
+      </div>
+    </aside>
+  )
+}
+
 /**
- * Conteúdo com um anúncio na coluna da direita, que acompanha a rolagem. Só em
- * telas largas; nas outras (e para assinantes) o conteúdo fica como sempre foi.
+ * Conteúdo com um anúncio comprido de cada lado. Só em telas largas; nas outras
+ * (e para assinantes) o conteúdo fica como sempre foi. A área cresce além da
+ * largura normal do site (+24rem) para os anúncios usarem as margens vazias.
  */
-export function WithSideAd({ children, className }: { children: React.ReactNode; className?: string }) {
+export function WithSideAds({ children }: { children: React.ReactNode }) {
   const show = useShowAd("side")
   const wide = useMediaQuery("(min-width: 80rem)")
-  const side = show && wide
+  const sides = show && wide
   return (
     <div
       className={cn(
-        side && "page-container grid grid-cols-[minmax(0,1fr)_300px] gap-10 [&_.page-container]:px-0",
-        className
+        sides &&
+          "mx-auto grid w-full max-w-[calc(var(--container-max)+24rem)] grid-cols-[160px_minmax(0,1fr)_160px] gap-8 px-4 [&_.page-container]:px-0"
       )}
     >
+      {sides ? <SideAd /> : null}
       <div className="min-w-0">{children}</div>
-      {side ? (
-        <aside aria-label="Publicidade" className="pt-10 pb-16 print:hidden">
-          <div className="sticky top-[calc(var(--topbar-h)+1.5rem)]">
-            <AdUnit place="side" />
-          </div>
-        </aside>
-      ) : null}
+      {sides ? <SideAd /> : null}
     </div>
   )
 }

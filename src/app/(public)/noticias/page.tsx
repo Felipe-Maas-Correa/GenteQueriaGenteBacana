@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 import { Reveal } from "@/components/shared/reveal"
-import { AdBanner, WithSideAd } from "@/features/ads/ads"
+import { AdBanner, WithSideAds } from "@/features/ads/ads"
 import { NewsIndex } from "@/features/news/components/public-views"
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export default function NewsIndexPage() {
   return (
     <>
       <AdBanner place="top" className="pb-0" />
-      <WithSideAd>
+      <WithSideAds>
         <div className="page-container py-10 sm:py-14">
           <Reveal as="header" className="max-w-3xl">
             <p className="type-overline text-brand">Notícias</p>
@@ -23,7 +23,7 @@ export default function NewsIndexPage() {
             <NewsIndex />
           </div>
         </div>
-      </WithSideAd>
+      </WithSideAds>
       <AdBanner place="bottom" />
     </>
   )

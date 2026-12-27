@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAsync } from "@/hooks/use-async"
 import { EDITORIA_EVENT, scrollToTop, setActiveEditoria, takePendingEditoria } from "@/components/layout/editoria-link"
 import { emitSearch, SEARCH_EVENT, takePendingSearch } from "@/components/layout/header-search"
-import { AdBanner, WithSideAd } from "@/features/ads/ads"
+import { AdBanner, WithSideAds } from "@/features/ads/ads"
 import { CommentsSection } from "@/features/comments/components/comments-section"
 import { useEditorias } from "@/features/editorias/editorias-context"
 import { useAuth } from "@/features/authentication/auth-context"
@@ -532,9 +532,9 @@ export function ArticleReader({ slug }: { slug: string }) {
     <article>
       {showAds ? <AdBanner place="top" className="pb-0" /> : null}
       {showAds ? (
-        <WithSideAd>
+        <WithSideAds>
           <ArticleView article={article} />
-        </WithSideAd>
+        </WithSideAds>
       ) : (
         <ArticleView article={article} />
       )}
