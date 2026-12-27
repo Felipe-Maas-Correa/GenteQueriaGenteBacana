@@ -12,10 +12,18 @@ import {
   type Editor,
   type NodeViewProps,
 } from "@tiptap/react"
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import { NodeSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import Image from "@tiptap/extension-image"
 import Placeholder from "@tiptap/extension-placeholder"
 import {
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  LayoutGridIcon,
   BoldIcon,
   Heading2Icon,
   Heading3Icon,
@@ -47,7 +55,18 @@ import { cn } from "@/lib/utils"
 import { uploadArticleImage } from "../actions"
 import { articleProseClass, bodyToHtml } from "../article-body"
 import { StoredImage } from "../image-source"
-import { IMAGE_SIZES, imageSizeLabels, parseVideo, readGallery, type ImageSize } from "../media"
+import {
+  clampMediaWidth,
+  MAX_SIDE_WIDTH,
+  mediaClass,
+  MIN_MEDIA_WIDTH,
+  parseVideo,
+  readGallery,
+  readLayout,
+  readPlacement,
+  type GalleryLayout,
+  type MediaAlign,
+} from "../media"
 
 
 function ToolbarButton({
@@ -83,32 +102,236 @@ function ToolbarButton({
   )
 }
 
-const sizeWidth: Record<ImageSize, string> = {
-  small: "mx-auto w-1/3",
-  medium: "mx-auto w-1/2",
-  large: "mx-auto w-3/4",
-  full: "w-full",
+/* ── Foto e carrossel: posição, tamanho e legenda ─────────────── */
+
+const MEDIA_TYPES = ["image", "gallery"]
+
+const placementAttributes = {
+  width: {
+    default: 100,
+    parseHTML: (element: HTMLElement) => readPlacement(element).width,
+    renderHTML: (attributes: Record<string, unknown>) => ({ "data-width": attributes.width }),
+  },
+  align: {
+    default: "center",
+    parseHTML: (element: HTMLElement) => readPlacement(element).align,
+    renderHTML: (attributes: Record<string, unknown>) => ({ "data-align": attributes.align }),
+  },
+  caption: {
+    default: "",
+    parseHTML: (element: HTMLElement) => element.getAttribute("data-caption") ?? "",
+    renderHTML: (attributes: Record<string, unknown>) =>
+      attributes.caption ? { "data-caption": attributes.caption } : {},
+  },
 }
 
-/** Barrinha que aparece sobre o bloco selecionado (tamanho, excluir…). */
-function BlockMenu({ children }: { children: React.ReactNode }) {
+/** Moldura comum: posição no texto, alça para redimensionar e legenda. */
+function MediaFrame({
+  node,
+  selected,
+  updateAttributes,
+  children,
+}: Pick<NodeViewProps, "node" | "selected" | "updateAttributes"> & { children: React.ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null)
+  // Largura enquanto arrasta a alça; só vai para o texto ao soltar.
+  const [dragWidth, setDragWidth] = useState<number | null>(null)
+  const align = node.attrs.align as MediaAlign
+  const width = dragWidth ?? (node.attrs.width as number)
+
+  const startResize = (event: React.PointerEvent<HTMLElement>) => {
+    const column = frame.current?.parentElement?.clientWidth
+    if (!column) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    const startX = event.clientX
+    const startWidth = node.attrs.width as number
+    // Centralizada, a foto cresce para os dois lados; à direita, para a esquerda.
+    const factor = align === "center" ? 2 : align === "right" ? -1 : 1
+    let latest = startWidth
+    const move = (e: PointerEvent) => {
+      latest = clampMediaWidth(startWidth + (((e.clientX - startX) * factor) / column) * 100, align)
+      setDragWidth(latest)
+    }
+    const end = () => {
+      handle.removeEventListener("pointermove", move)
+      handle.removeEventListener("pointerup", end)
+      handle.removeEventListener("pointercancel", end)
+      setDragWidth(null)
+      if (latest !== startWidth) updateAttributes({ width: latest })
+    }
+    handle.addEventListener("pointermove", move)
+    handle.addEventListener("pointerup", end)
+    handle.addEventListener("pointercancel", end)
+  }
+
   return (
-    <span
-      contentEditable={false}
-      className="absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border bg-background p-1 font-sans text-xs shadow-md"
+    <NodeViewWrapper
+      ref={frame}
+      className={mediaClass(align)}
+      style={{ "--media-w": `${width}%` } as React.CSSProperties}
+      data-drag-handle
     >
-      {children}
-    </span>
+      <div contentEditable={false} className={cn("relative rounded-sm", selected && "ring-3 ring-ring/60")}>
+        {children}
+        {selected ? (
+          <span
+            role="presentation"
+            title="Arraste para mudar o tamanho"
+            onPointerDown={startResize}
+            // Impede o navegador de começar a arrastar a foto inteira.
+            onMouseDown={(event) => event.preventDefault()}
+            className={cn(
+              "absolute -bottom-2 z-10 size-5 touch-none rounded-full border-2 border-background bg-ring shadow-md max-sm:hidden",
+              align === "right" ? "-left-2 cursor-nesw-resize" : "-right-2 cursor-nwse-resize"
+            )}
+          />
+        ) : null}
+        {dragWidth !== null ? (
+          <span className="absolute top-2 left-2 z-10 rounded-md bg-black/70 px-2 py-1 font-sans text-xs text-white">
+            {dragWidth}%
+          </span>
+        ) : null}
+      </div>
+      {selected || node.attrs.caption ? (
+        <input
+          type="text"
+          aria-label="Legenda"
+          placeholder="Escreva uma legenda (opcional)"
+          maxLength={300}
+          value={node.attrs.caption as string}
+          onChange={(event) => updateAttributes({ caption: event.target.value })}
+          onKeyDown={(event) => {
+            // Enter na legenda não pode enviar o formulário da notícia.
+            if (event.key === "Enter") event.preventDefault()
+          }}
+          className="mt-2 block w-full bg-transparent font-sans text-[0.8125rem] text-muted-foreground outline-none placeholder:text-muted-foreground/60 focus:text-foreground"
+        />
+      ) : null}
+    </NodeViewWrapper>
+  )
+}
+
+/** Troca o bloco selecionado de lugar com o de cima (-1) ou o de baixo (1). */
+function moveSelectedBlock(editor: Editor, direction: -1 | 1) {
+  const { state, view } = editor
+  const { selection } = state
+  if (!(selection instanceof NodeSelection)) return
+  const { $from, node, from, to } = selection
+  const sibling = $from.parent.maybeChild($from.index() + direction)
+  if (!sibling) return
+  const target = from + direction * sibling.nodeSize
+  const tr = state.tr.delete(from, to).insert(target, node)
+  tr.setSelection(NodeSelection.create(tr.doc, target))
+  view.dispatch(tr.scrollIntoView())
+}
+
+const alignOptions = [
+  { value: "left", label: "À esquerda", hint: "Foto à esquerda, com o texto ao lado", icon: AlignLeftIcon },
+  { value: "center", label: "Centro", hint: "Foto sozinha na linha, sem texto ao lado", icon: AlignCenterIcon },
+  { value: "right", label: "À direita", hint: "Foto à direita, com o texto ao lado", icon: AlignRightIcon },
+] as const
+
+/** Barra que aparece embaixo da formatação quando há foto/carrossel selecionado. */
+function MediaBar({ editor }: { editor: Editor }) {
+  const media = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      const { selection } = e.state
+      if (!(selection instanceof NodeSelection) || !MEDIA_TYPES.includes(selection.node.type.name)) return null
+      const index = selection.$from.index()
+      return {
+        type: selection.node.type.name,
+        width: selection.node.attrs.width as number,
+        align: selection.node.attrs.align as MediaAlign,
+        layout: selection.node.attrs.layout as GalleryLayout | undefined,
+        first: index === 0,
+        last: index >= selection.$from.parent.childCount - 1,
+      }
+    },
+  })
+  if (!media) return null
+
+  const update = (attributes: Record<string, unknown>) =>
+    editor.commands.updateAttributes(media.type, attributes)
+  const setAlign = (align: MediaAlign) =>
+    // Uma foto de largura inteira não deixa espaço para o texto: vai para 45%.
+    update({ align, width: align !== "center" && media.width > MAX_SIDE_WIDTH ? 45 : media.width })
+  const sep = <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={media.type === "image" ? "Opções da foto" : "Opções do carrossel"}
+      className="flex flex-wrap items-center gap-1 border-b bg-info-soft px-2 py-1.5 font-sans text-xs"
+    >
+      <span className="px-1 font-semibold">{media.type === "image" ? "Foto" : "Fotos"}</span>
+      {alignOptions.map(({ value, label, hint, icon: Icon }) => (
+        <MenuButton key={value} label={hint} active={media.align === value} onClick={() => setAlign(value)}>
+          <Icon />
+          {label}
+        </MenuButton>
+      ))}
+      {sep}
+      <label className="flex items-center gap-2 px-1">
+        Tamanho
+        <input
+          type="range"
+          min={MIN_MEDIA_WIDTH}
+          max={media.align === "center" ? 100 : MAX_SIDE_WIDTH}
+          step={1}
+          value={media.width}
+          onChange={(event) => update({ width: clampMediaWidth(Number(event.target.value), media.align) })}
+          className="w-28 accent-(--brand)"
+        />
+        <span className="w-9 tabular-nums">{media.width}%</span>
+      </label>
+      {media.type === "gallery" ? (
+        <>
+          {sep}
+          <MenuButton
+            label="Uma foto por vez, com setas"
+            active={media.layout !== "grid"}
+            onClick={() => update({ layout: "carousel" })}
+          >
+            <GalleryHorizontalIcon />
+            Carrossel
+          </MenuButton>
+          <MenuButton
+            label="Todas as fotos aparecendo juntas"
+            active={media.layout === "grid"}
+            onClick={() => update({ layout: "grid" })}
+          >
+            <LayoutGridIcon />
+            Lado a lado
+          </MenuButton>
+        </>
+      ) : null}
+      {sep}
+      <MenuButton label="Subir no texto" disabled={media.first} onClick={() => moveSelectedBlock(editor, -1)}>
+        <ArrowUpIcon />
+        Subir
+      </MenuButton>
+      <MenuButton label="Descer no texto" disabled={media.last} onClick={() => moveSelectedBlock(editor, 1)}>
+        <ArrowDownIcon />
+        Descer
+      </MenuButton>
+      <MenuButton label="Excluir" onClick={() => editor.chain().focus().deleteSelection().run()}>
+        <Trash2Icon />
+      </MenuButton>
+    </div>
   )
 }
 
 function MenuButton({
   active,
+  disabled,
   label,
   onClick,
   children,
 }: {
   active?: boolean
+  disabled?: boolean
   label: string
   onClick: () => void
   children: React.ReactNode
@@ -118,10 +341,12 @@ function MenuButton({
       type="button"
       title={label}
       aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors hover:bg-muted [&_svg]:size-3.5",
+        "inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium outline-none transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-40 [&_svg]:size-3.5",
         active && "bg-foreground text-background hover:bg-foreground"
       )}
     >
@@ -130,50 +355,25 @@ function MenuButton({
   )
 }
 
-/** Foto no texto: mostra as fotos internas (Firestore) e permite mudar o tamanho. */
-function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewProps) {
-  const size = (IMAGE_SIZES as readonly string[]).includes(node.attrs.size) ? (node.attrs.size as ImageSize) : "full"
+/** Foto no texto (inclusive as internas, guardadas no Firestore). */
+function ImageView(props: NodeViewProps) {
   return (
-    <NodeViewWrapper className="relative my-6 block" data-drag-handle>
-      {selected && (
-        <BlockMenu>
-          {IMAGE_SIZES.map((option) => (
-            <MenuButton
-              key={option}
-              label={`Tamanho: ${imageSizeLabels[option]}`}
-              active={size === option}
-              onClick={() => updateAttributes({ size: option })}
-            >
-              {imageSizeLabels[option]}
-            </MenuButton>
-          ))}
-          <MenuButton label="Excluir foto" onClick={deleteNode}>
-            <Trash2Icon />
-          </MenuButton>
-        </BlockMenu>
-      )}
+    <MediaFrame {...props}>
       <StoredImage
-        src={node.attrs.src as string}
-        alt={(node.attrs.alt as string) ?? ""}
+        src={props.node.attrs.src as string}
+        alt={(props.node.attrs.alt as string) ?? ""}
         loading="eager"
-        className={cn("!my-0 block cursor-grab rounded-sm", sizeWidth[size], selected && "ring-3 ring-ring/50")}
+        className="min-h-16 cursor-grab rounded-sm"
       />
-    </NodeViewWrapper>
+    </MediaFrame>
   )
 }
 
 const ArticleImageNode = Image.extend({
   draggable: true,
   addAttributes() {
-    return {
-      ...this.parent?.(),
-      size: {
-        default: "full",
-        parseHTML: (element) => element.getAttribute("data-size") ?? "full",
-        renderHTML: (attributes) =>
-          attributes.size && attributes.size !== "full" ? { "data-size": attributes.size } : {},
-      },
-    }
+    // Largura e altura da extensão original dão lugar à largura em %.
+    return { ...this.parent?.(), height: { default: null, rendered: false }, ...placementAttributes }
   },
   addNodeView() {
     return ReactNodeViewRenderer(ImageView)
@@ -181,7 +381,8 @@ const ArticleImageNode = Image.extend({
 })
 
 /** Carrossel no meio do texto: escolha, ordene e remova as fotos. */
-function GalleryView({ node, selected, updateAttributes, deleteNode }: NodeViewProps) {
+function GalleryView(props: NodeViewProps) {
+  const { node, updateAttributes } = props
   const images = (node.attrs.images as string[]) ?? []
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -210,28 +411,17 @@ function GalleryView({ node, selected, updateAttributes, deleteNode }: NodeViewP
   }
 
   return (
-    <NodeViewWrapper
-      className={cn("relative my-6 rounded-lg border-2 border-dashed bg-muted/40 p-3 font-sans", selected && "border-ring")}
-      data-drag-handle
-    >
-      <div contentEditable={false} className="space-y-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <GalleryHorizontalIcon className="size-4" />
-          Carrossel de fotos
+    <MediaFrame {...props}>
+      <div className="space-y-3 rounded-lg border-2 border-dashed bg-muted/40 p-3 font-sans">
+        <div className="flex cursor-grab items-center gap-2 text-sm font-semibold">
+          {node.attrs.layout === "grid" ? <LayoutGridIcon className="size-4" /> : <GalleryHorizontalIcon className="size-4" />}
+          {node.attrs.layout === "grid" ? "Fotos lado a lado" : "Carrossel de fotos"}
           <span className="font-normal text-muted-foreground">({images.length})</span>
-          <button
-            type="button"
-            title="Excluir carrossel"
-            onClick={deleteNode}
-            className="ml-auto grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive [&_svg]:size-4"
-          >
-            <Trash2Icon />
-          </button>
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
           {images.map((src, index) => (
             <div key={`${src}-${index}`} className="group relative overflow-hidden rounded-md bg-background">
-              <StoredImage src={src} alt="" loading="eager" className="!my-0 aspect-[3/2] w-full object-cover" />
+              <StoredImage src={src} alt="" loading="eager" className="aspect-[3/2] w-full object-cover" />
               <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/55 p-0.5 text-white opacity-0 transition group-hover:opacity-100 [&_button]:grid [&_button]:size-6 [&_button]:place-items-center [&_button]:rounded [&_button:hover]:bg-white/20 [&_svg]:size-3.5">
                 <button type="button" title="Mover para a esquerda" onClick={() => move(index, -1)}>
                   <ArrowLeftIcon />
@@ -272,7 +462,7 @@ function GalleryView({ node, selected, updateAttributes, deleteNode }: NodeViewP
           onChange={(event) => addFiles(event.target.files)}
         />
       </div>
-    </NodeViewWrapper>
+    </MediaFrame>
   )
 }
 
@@ -288,6 +478,12 @@ const GalleryNode = Node.create({
         parseHTML: (element) => readGallery(element.getAttribute("data-images")),
         renderHTML: (attributes) => ({ "data-images": JSON.stringify(attributes.images ?? []) }),
       },
+      layout: {
+        default: "carousel",
+        parseHTML: (element) => readLayout(element.getAttribute("data-layout")),
+        renderHTML: (attributes) => ({ "data-layout": attributes.layout }),
+      },
+      ...placementAttributes,
     }
   },
   parseHTML() {
@@ -305,7 +501,7 @@ const GalleryNode = Node.create({
 function VideoView({ node, selected, deleteNode }: NodeViewProps) {
   const info = parseVideo((node.attrs.src as string) ?? "")
   return (
-    <NodeViewWrapper className="relative my-6 block font-sans" data-drag-handle>
+    <NodeViewWrapper className="relative my-6 block clear-both font-sans" data-drag-handle>
       <div
         contentEditable={false}
         className={cn(
@@ -361,6 +557,15 @@ const VideoNode = Node.create({
   },
 })
 
+/** Seleciona a foto/carrossel recém-inserido, para a barra de opções já abrir. */
+function selectMedia(editor: Editor, type: string, matches: (node: ProseMirrorNode) => boolean) {
+  let position: number | null = null
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === type && matches(node)) position = pos
+  })
+  if (position !== null) editor.commands.setNodeSelection(position)
+}
+
 /** Envia a foto e a coloca na posição informada (ou onde está o cursor). */
 async function uploadAndInsert(editor: Editor, file: File, position?: number) {
   const toastId = toast.loading("Enviando foto…")
@@ -372,7 +577,8 @@ async function uploadAndInsert(editor: Editor, file: File, position?: number) {
     } else {
       chain.setImage({ src: result.data.url, alt: "" }).run()
     }
-    toast.success("Foto inserida no texto.", { id: toastId })
+    selectMedia(editor, "image", (node) => node.attrs.src === result.data?.url)
+    toast.success("Foto inserida. Use a barra acima do texto para escolher a posição e o tamanho.", { id: toastId })
   } else {
     toast.error(result.message, { id: toastId })
   }
@@ -501,7 +707,10 @@ function Toolbar({ editor }: { editor: Editor }) {
         type="button"
         title="Carrossel de fotos no meio do texto"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => editor.chain().focus().insertContent({ type: "gallery", attrs: { images: [] } }).run()}
+        onClick={() => {
+          editor.chain().focus().insertContent({ type: "gallery", attrs: { images: [] } }).run()
+          selectMedia(editor, "gallery", (node) => !(node.attrs.images as string[]).length)
+        }}
         className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 [&_svg]:size-4"
       >
         <GalleryHorizontalIcon />
@@ -578,7 +787,7 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy }: Ri
         ...(invalid ? { "aria-invalid": "true" } : {}),
         class: cn(
           articleProseClass,
-          "min-h-96 px-5 py-4 font-serif outline-none [&_img.ProseMirror-selectednode]:ring-3 [&_img.ProseMirror-selectednode]:ring-ring/50 [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted-foreground [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]"
+          "min-h-96 px-5 py-4 font-serif outline-none [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-editor-empty:first-child]:before:float-left [&_.is-editor-empty:first-child]:before:h-0 [&_.is-editor-empty:first-child]:before:text-muted-foreground [&_.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]"
         ),
       },
     },
@@ -606,11 +815,19 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy }: Ri
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border border-input bg-background transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40",
+        "overflow-clip rounded-lg border border-input bg-background transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40",
         invalid && "border-destructive"
       )}
     >
-      {editor ? <Toolbar editor={editor} /> : <div className="h-11 border-b" />}
+      {editor ? (
+        // Fica visível ao rolar textos longos, logo abaixo do topo do painel.
+        <div className="sticky top-(--topbar-h) z-10 bg-background">
+          <Toolbar editor={editor} />
+          <MediaBar editor={editor} />
+        </div>
+      ) : (
+        <div className="h-11 border-b" />
+      )}
       {editor ? (
         <EditorContent editor={editor} />
       ) : (

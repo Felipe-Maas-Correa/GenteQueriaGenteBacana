@@ -144,6 +144,60 @@ html.lenis body {
   overflow: hidden;
 }
 
+/* Fotos e carrosséis no texto da notícia (editor e site usam o mesmo).
+   --media-w é a largura escolhida, em % da coluna de texto. */
+.news-body {
+  display: flow-root;
+}
+.news-body :is(blockquote, ul, ol) {
+  /* Não deixa a barra da citação e os marcadores embaixo da foto ao lado. */
+  display: flow-root;
+}
+.news-media {
+  position: relative;
+  clear: both;
+  width: 100%;
+  margin: 1.75rem auto;
+}
+.news-media img {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+.news-media :is(.news-slide, .news-grid) img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.news-media .news-slide img {
+  border-radius: 0;
+}
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(8rem, 30%), 1fr));
+  gap: 0.5rem;
+}
+.news-media figcaption {
+  margin-top: 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+@media (min-width: 40rem) {
+  .news-media {
+    width: var(--media-w, 100%);
+  }
+  /* Ao lado do texto. No celular a foto ocupa a largura toda. */
+  .news-media-left {
+    float: left;
+    margin: 0.4rem 1.75rem 1rem 0;
+  }
+  .news-media-right {
+    float: right;
+    margin: 0.4rem 0 1rem 1.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

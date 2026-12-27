@@ -1,24 +1,53 @@
 /**
- * Mídia dentro do texto das notícias: tamanhos de foto, carrossel e vídeo.
+ * Mídia dentro do texto das notícias: fotos, carrossel e vídeo.
  *
  * Formato salvo no HTML do editor (e só ele é aceito na leitura):
- *   <img src="…" data-size="small|medium|large|full">
- *   <div data-type="gallery" data-images='["/api/imagens/a", …]'></div>
+ *   <img src="…" data-width="45" data-align="left|center|right" data-caption="…">
+ *   <div data-type="gallery" data-images='["/api/imagens/a", …]'
+ *        data-layout="carousel|grid" data-width data-align data-caption></div>
  *   <div data-type="video" data-src="https://www.youtube.com/watch?v=…"></div>
+ *
+ * data-width é a largura em % da coluna de texto. Com data-align left/right,
+ * o texto corre ao lado (como no jornal impresso). Notícias antigas usam
+ * data-size (small|medium|large|full), convertido por readPlacement.
  *
  * Na leitura, o HTML passa pelo DOMPurify e depois os blocos são montados
  * AQUI, a partir de dados validados: o <iframe> do vídeo nunca vem do texto
  * salvo — o endereço é reconstruído a partir do ID do YouTube/Vimeo.
  */
 
-export const IMAGE_SIZES = ["small", "medium", "large", "full"] as const
-export type ImageSize = (typeof IMAGE_SIZES)[number]
+export type MediaAlign = "left" | "center" | "right"
+export type GalleryLayout = "carousel" | "grid"
+export type MediaPlacement = { width: number; align: MediaAlign }
 
-export const imageSizeLabels: Record<ImageSize, string> = {
-  small: "Pequena",
-  medium: "Média",
-  large: "Grande",
-  full: "Inteira",
+export const MIN_MEDIA_WIDTH = 20
+/** Ao lado do texto, a foto não passa disto (sobra espaço para ler). */
+export const MAX_SIDE_WIDTH = 70
+
+const LEGACY_SIZES: Record<string, number> = { small: 33, medium: 50, large: 75, full: 100 }
+
+/** Deixa a largura dentro do permitido para a posição escolhida. */
+export function clampMediaWidth(width: number, align: MediaAlign): number {
+  const max = align === "center" ? 100 : MAX_SIDE_WIDTH
+  return Math.min(max, Math.max(MIN_MEDIA_WIDTH, Math.round(width)))
+}
+
+/** Lê posição e largura do HTML salvo (inclusive o formato antigo). */
+export function readPlacement(element: Element): MediaPlacement {
+  const saved = element.getAttribute("data-align")
+  const align: MediaAlign = saved === "left" || saved === "right" ? saved : "center"
+  const width =
+    Number(element.getAttribute("data-width")) || LEGACY_SIZES[element.getAttribute("data-size") ?? ""] || 100
+  return { align, width: clampMediaWidth(width, align) }
+}
+
+export function readLayout(value: string | null): GalleryLayout {
+  return value === "grid" ? "grid" : "carousel"
+}
+
+/** Classes da figura (estilos em globals.css, iguais no editor e no site). */
+export function mediaClass(align: MediaAlign): string {
+  return `news-media news-media-${align}`
 }
 
 export function isAllowedImageSrc(src: string): boolean {
@@ -97,13 +126,22 @@ export function readGallery(value: string | null | undefined): string[] {
   }
 }
 
-function galleryHtml(images: string[]): string {
-  if (!images.length) return ""
+/** <figure> com posição, largura e legenda; o conteúdo já vem validado. */
+function mediaFigure(content: string, source: Element): string {
+  const { align, width } = readPlacement(source)
+  const caption = source.getAttribute("data-caption")?.trim()
+  return `<figure class="${mediaClass(align)}" style="--media-w:${width}%">${content}${
+    caption ? `<figcaption>${escapeAttr(caption)}</figcaption>` : ""
+  }</figure>`
+}
+
+function galleryHtml(images: string[], layout: GalleryLayout): string {
+  const photo = (src: string, index: number) =>
+    `<img src="${escapeAttr(src)}" alt="Foto ${index + 1} de ${images.length}" loading="lazy">`
+  if (layout === "grid") return `<div class="news-grid">${images.map(photo).join("")}</div>`
+
   const slides = images
-    .map(
-      (src, index) =>
-        `<div class="w-full shrink-0 snap-center"><img src="${escapeAttr(src)}" alt="Foto ${index + 1} de ${images.length}" loading="lazy" class="!my-0 aspect-[3/2] w-full rounded-none object-cover"></div>`
-    )
+    .map((src, index) => `<div class="news-slide w-full shrink-0 snap-center">${photo(src, index)}</div>`)
     .join("")
   const nav =
     images.length > 1
@@ -111,27 +149,39 @@ function galleryHtml(images: string[]): string {
         `<button type="button" data-carousel-next aria-label="Próxima foto" class="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-xl text-white backdrop-blur-sm transition hover:bg-black/75">›</button>` +
         `<span data-carousel-count class="absolute right-3 bottom-3 rounded-full bg-black/60 px-2.5 py-1 font-sans text-xs text-white">1 / ${images.length}</span>`
       : ""
-  return `<figure data-carousel class="relative my-8 overflow-hidden rounded-sm bg-muted"><div data-carousel-track class="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${slides}</div>${nav}</figure>`
+  return `<div data-carousel class="relative overflow-hidden rounded-sm bg-muted"><div data-carousel-track class="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">${slides}</div>${nav}</div>`
 }
 
 function videoHtml(info: VideoInfo): string {
   if (info.provider === "file") {
-    return `<figure class="my-8"><video src="${escapeAttr(info.embed)}" controls muted playsinline preload="metadata" class="aspect-video w-full rounded-sm bg-black"></video></figure>`
+    return `<figure class="my-8 clear-both"><video src="${escapeAttr(info.embed)}" controls muted playsinline preload="metadata" class="aspect-video w-full rounded-sm bg-black"></video></figure>`
   }
-  return `<figure class="my-8"><div class="relative aspect-video overflow-hidden rounded-sm bg-black"><iframe src="${escapeAttr(info.embed)}" title="Vídeo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" class="absolute inset-0 size-full border-0"></iframe></div></figure>`
+  return `<figure class="my-8 clear-both"><div class="relative aspect-video overflow-hidden rounded-sm bg-black"><iframe src="${escapeAttr(info.embed)}" title="Vídeo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" class="absolute inset-0 size-full border-0"></iframe></div></figure>`
 }
 
 /**
- * Troca os blocos de carrossel e vídeo (já sanitizados) pelo HTML final.
+ * Troca fotos, carrosséis e vídeos (já sanitizados) pelo HTML final.
  * Roda no navegador, depois do DOMPurify.
  */
 export function expandMediaBlocks(html: string): string {
-  if (typeof DOMParser === "undefined" || !/data-type="(gallery|video)"/.test(html)) return html
+  if (typeof DOMParser === "undefined" || !/<img|data-type="(gallery|video)"/.test(html)) return html
   const root = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html").body.firstElementChild
   if (!root) return html
-  root.querySelectorAll('div[data-type="gallery"]').forEach((node) => {
+  root.querySelectorAll("img").forEach((img) => {
+    // <figure> não pode ficar dentro de <p> (HTML muito antigo).
+    if (img.closest("p, figure")) return
+    const caption = img.getAttribute("data-caption")?.trim()
+    if (caption && !img.getAttribute("alt")) img.setAttribute("alt", caption)
     const wrapper = document.createElement("div")
-    wrapper.innerHTML = galleryHtml(readGallery(node.getAttribute("data-images")))
+    wrapper.innerHTML = mediaFigure(img.outerHTML, img)
+    img.replaceWith(...Array.from(wrapper.childNodes))
+  })
+  root.querySelectorAll('div[data-type="gallery"]').forEach((node) => {
+    const images = readGallery(node.getAttribute("data-images"))
+    const wrapper = document.createElement("div")
+    wrapper.innerHTML = images.length
+      ? mediaFigure(galleryHtml(images, readLayout(node.getAttribute("data-layout"))), node)
+      : ""
     node.replaceWith(...Array.from(wrapper.childNodes))
   })
   root.querySelectorAll('div[data-type="video"]').forEach((node) => {
