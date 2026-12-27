@@ -37,7 +37,7 @@ function HeaderAccount() {
     <div className="flex items-center gap-1.5">
       <Button asChild variant="outline" size="sm">
         <Link href="/login">
-          <UserIcon aria-hidden />
+          <UserIcon className="max-[359px]:hidden" aria-hidden />
           Entrar
         </Link>
       </Button>
@@ -71,7 +71,7 @@ export function SiteHeader() {
           : "border-transparent bg-background"
       )}
     >
-      <div className="page-container relative flex h-(--topbar-h) items-center justify-between gap-6">
+      <div className="page-container relative flex h-(--topbar-h) items-center justify-between gap-3 sm:gap-6">
         <Link
           href="/"
           aria-label="Gente Querida, Gente Bacana — página inicial"
@@ -88,7 +88,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <HeaderSearch />
           <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex">
             <EditoriaLink slug="">Todas as notícias</EditoriaLink>

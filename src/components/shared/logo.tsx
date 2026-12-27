@@ -55,7 +55,7 @@ export function Logo({ className, layout = "stacked", size = "md" }: LogoProps) 
       <LogoMark className={s.mark} />
       <span
         className={cn(
-          "font-display leading-[0.95] tracking-[-0.02em]",
+          "font-display leading-[0.95] tracking-[-0.02em] whitespace-nowrap",
           s.text,
           layout === "stacked" ? "flex flex-col" : "inline-flex gap-[0.3em]"
         )}
