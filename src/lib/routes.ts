@@ -13,6 +13,7 @@ export const routes = {
   article: (slug: string) => `/noticia?slug=${encodeURIComponent(slug)}`,
   /** Link para fora do site (WhatsApp, Google): mostra título e foto. */
   shareArticle: (slug: string) => `/noticia/${encodeURIComponent(slug)}`,
+  edition: (id: string) => `/edicao?id=${encodeURIComponent(id)}`,
   editArticle: (id: string) => `/admin/noticias/editar?id=${encodeURIComponent(id)}`,
   payment: (invoiceId: string) => `/pagamento?fatura=${encodeURIComponent(invoiceId)}`,
   editSubscriber: (id: string) => `/admin/assinantes/editar?id=${encodeURIComponent(id)}`,

@@ -41,6 +41,11 @@ export function SiteFooter() {
               </EditoriaLink>
             </li>
             <li>
+              <Link href="/edicoes" className={linkClass}>
+                Edições do jornal
+              </Link>
+            </li>
+            <li>
               <Link href="/login" className={linkClass}>
                 Área restrita
               </Link>

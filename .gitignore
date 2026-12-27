@@ -45,6 +45,9 @@ next-env.d.ts
 .published.json
 /public/compartilhar/
 
+# copiados por scripts/copy-pdf-files.mjs
+/public/pdfjs/
+
 # ferramentas locais de desenvolvimento
 .claude/
 

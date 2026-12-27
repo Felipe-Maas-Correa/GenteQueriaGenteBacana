@@ -153,6 +153,21 @@ Em *Assinantes*, aplique os filtros desejados e clique em **Gerar etiquetas**. N
 
 Assinantes com a opção "Gerar etiqueta" desativada ficam fora do documento. Novos modelos de folha são acrescentados em `src/features/subscribers/labels.ts`.
 
+## Word e edições do jornal
+
+- **Notícia pronta no Word**: em *Nova notícia*, o botão **Importar do Word**
+  lê um `.docx` e preenche título, texto e fotos. O arquivo é lido no próprio
+  navegador (`src/lib/documents/word.ts`); só as fotos vão para o banco.
+- **Edições**: em *Painel › Edições*, a equipe envia o jornal em PDF ou Word
+  (até 20 MB) e escolhe se é para todos ou só para assinantes. Aparece em
+  `/edicoes`, na capa do site e no rodapé.
+- **Onde fica o arquivo**: o plano gratuito não tem armazenamento de arquivos,
+  então ele é cortado em partes de 900 KB em `edicoes/{id}/partes` e remontado
+  na hora de ler. A capa (primeira página) é pública; as partes só abrem para
+  quem pode ler, conforme `firestore.rules`. O banco inteiro tem cerca de 1 GB.
+- `scripts/copy-pdf-files.mjs` copia para `public/pdfjs/` o que o leitor de PDF
+  usa. Roda sozinho antes do `npm run dev` e do `npm run build`.
+
 ## Ainda não implementado
 
 - **Imagens grandes:** as fotos ficam em base64 no Firestore (até ~500 KB cada, gratuito). Para muito volume, migrar para Cloudinary ou Firebase Storage (plano Blaze).

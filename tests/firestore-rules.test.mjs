@@ -15,7 +15,9 @@ import {
 import {
   addDoc,
   arrayUnion,
+  Bytes,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -78,6 +80,23 @@ const comment = (key, extra = {}) => ({
   ...extra,
 })
 
+const edition = (extra = {}) => ({
+  title: "Edição de 27/12/2026",
+  date: "2026-12-27",
+  format: "pdf",
+  access: "subscribers",
+  cover: "",
+  file_name: "jornal.pdf",
+  size: 3,
+  parts: 1,
+  ready: true,
+  created_by: "editor",
+  created_at: serverTimestamp(),
+  updated_at: serverTimestamp(),
+  ...extra,
+})
+const part = (size = 3) => ({ data: Bytes.fromUint8Array(new Uint8Array(size)) })
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-jornal",
@@ -111,6 +130,10 @@ beforeEach(async () => {
     await setDoc(doc(fs, "subscribers", "s1"), { name: "Assinante impresso", address: "Rua B" })
     await setDoc(doc(fs, "articles", "pub", "privado", "conteudo"), { body: "<p>texto pago</p>" })
     await setDoc(doc(fs, "articles", "draft", "privado", "conteudo"), { body: "<p>rascunho pago</p>" })
+    for (const [id, extra] of [["paga", {}], ["livre", { access: "public" }], ["enviando", { access: "public", ready: false }]]) {
+      await setDoc(doc(fs, "edicoes", id), edition({ ...extra, created_at: new Date(), updated_at: new Date() }))
+      await setDoc(doc(fs, "edicoes", id, "partes", "0000"), part())
+    }
   })
 })
 
@@ -264,6 +287,30 @@ describe("ataques que precisam ser recusados", () => {
   test("assinante altera o texto exclusivo", () =>
     assertFails(setDoc(doc(db("alice"), "articles", "pub", "privado", "conteudo"), { body: "x" })))
 
+  test("visitante baixa edição só para assinantes", () =>
+    assertFails(getDoc(doc(anon(), "edicoes", "paga", "partes", "0000"))))
+  test("leitor não assinante baixa edição só para assinantes", () =>
+    assertFails(getDoc(doc(db("bob"), "edicoes", "paga", "partes", "0000"))))
+  test("visitante vê edição que ainda está sendo enviada", async () => {
+    await assertFails(getDoc(doc(anon(), "edicoes", "enviando")))
+    await assertFails(getDoc(doc(anon(), "edicoes", "enviando", "partes", "0000")))
+    await assertFails(getDocs(collection(anon(), "edicoes")))
+  })
+  test("assinante publica, libera ou apaga edição", async () => {
+    await assertFails(setDoc(doc(db("alice"), "edicoes", "nova"), edition()))
+    await assertFails(updateDoc(doc(db("alice"), "edicoes", "paga"), { access: "public" }))
+    await assertFails(deleteDoc(doc(db("alice"), "edicoes", "paga")))
+    await assertFails(setDoc(doc(db("alice"), "edicoes", "paga", "partes", "0001"), part()))
+  })
+  test("editor desativado publica edição", () =>
+    assertFails(setDoc(doc(db("off"), "edicoes", "nova"), edition())))
+  test("edição com capa externa ou campo extra", async () => {
+    await assertFails(setDoc(doc(db("editor"), "edicoes", "nova"), edition({ cover: "https://rastreador.test/x.png" })))
+    await assertFails(setDoc(doc(db("editor"), "edicoes", "nova"), edition({ extra: 1 })))
+  })
+  test("trocar o conteúdo de uma parte já enviada", () =>
+    assertFails(setDoc(doc(db("editor"), "edicoes", "paga", "partes", "0000"), part(5))))
+
   test("coleção desconhecida", () => assertFails(setDoc(doc(db("admin"), "qualquer", "x"), { a: 1 })))
 })
 
@@ -360,6 +407,21 @@ describe("usos normais que precisam funcionar", () => {
 
   test("assinante lê o texto exclusivo de notícia publicada", () =>
     assertSucceeds(getDoc(doc(db("alice"), "articles", "pub", "privado", "conteudo"))))
+
+  test("visitante lista as edições e lê a liberada", async () => {
+    await assertSucceeds(getDocs(query(collection(anon(), "edicoes"), where("ready", "==", true))))
+    await assertSucceeds(getDoc(doc(anon(), "edicoes", "livre", "partes", "0000")))
+  })
+  test("assinante lê a edição exclusiva", () =>
+    assertSucceeds(getDoc(doc(db("alice"), "edicoes", "paga", "partes", "0000"))))
+  test("editor envia, publica e exclui uma edição", async () => {
+    const ref = doc(db("editor"), "edicoes", "nova")
+    await assertSucceeds(setDoc(ref, edition({ ready: false })))
+    await assertSucceeds(setDoc(doc(ref, "partes", "0000"), part(900_000)))
+    await assertSucceeds(updateDoc(ref, { ready: true, updated_at: serverTimestamp() }))
+    await assertSucceeds(deleteDoc(doc(ref, "partes", "0000")))
+    await assertSucceeds(deleteDoc(ref))
+  })
 
   test("equipe lê e grava o texto exclusivo", async () => {
     await assertSucceeds(getDoc(doc(db("editor"), "articles", "draft", "privado", "conteudo")))

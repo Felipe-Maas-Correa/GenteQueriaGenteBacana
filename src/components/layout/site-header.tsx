@@ -80,7 +80,7 @@ export function SiteHeader() {
           <Logo size="sm" />
         </Link>
 
-        <nav aria-label="Editorias" className="hidden items-center gap-7 md:flex">
+        <nav aria-label="Editorias" className="hidden items-center gap-7 md:flex xl:gap-5">
           {menu.map((editoria) => (
             <EditoriaLink key={editoria.id} slug={editoria.slug} className={navLinkClass}>
               {editoria.name}
@@ -92,6 +92,9 @@ export function SiteHeader() {
           <HeaderSearch />
           <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex">
             <EditoriaLink slug="">Todas as notícias</EditoriaLink>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="hidden min-[90rem]:inline-flex">
+            <Link href="/edicoes">Edições</Link>
           </Button>
           <HeaderAccount />
 
@@ -132,6 +135,13 @@ export function SiteHeader() {
                     </motion.div>
                   )
                 )}
+                <Link
+                  href="/edicoes"
+                  onClick={() => setMenuOpen(false)}
+                  className="type-h2 block rounded-sm border-b py-3 outline-none transition-colors hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/40"
+                >
+                  Edições do jornal
+                </Link>
               </nav>
             </SheetContent>
           </Sheet>
@@ -153,9 +163,12 @@ export function SiteHeader() {
                 {editoria.name}
               </EditoriaLink>
             ))}
-            <EditoriaLink slug="" className={cn(navLinkClass, "shrink-0 whitespace-nowrap pr-6")}>
+            <EditoriaLink slug="" className={cn(navLinkClass, "shrink-0 whitespace-nowrap")}>
               Todas
             </EditoriaLink>
+            <Link href="/edicoes" className={cn(navLinkClass, "shrink-0 whitespace-nowrap pr-6")}>
+              Edições
+            </Link>
           </div>
         </nav>
       ) : null}

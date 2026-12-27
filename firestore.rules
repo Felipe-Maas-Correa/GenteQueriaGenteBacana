@@ -321,6 +321,45 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
+    // ── Edições do jornal (PDF ou Word, em partes) ────────────────
+    // A ficha (título, data, capa) é pública quando o envio termina; o arquivo
+    // fica nas partes, que só abrem para quem pode ler aquela edição.
+    function isValidEdition(d) {
+      return d.keys().hasOnly(['title', 'date', 'format', 'access', 'cover', 'file_name', 'size', 'parts',
+                               'ready', 'created_by', 'created_at', 'updated_at'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.format in ['pdf', 'word']
+        && d.access in ['public', 'subscribers']
+        && isValidPhoto(d.cover)
+        && isShortText(d.file_name, 200)
+        && d.size is int && d.size > 0 && d.size <= 20971520
+        && d.parts is int && d.parts > 0 && d.parts <= 40
+        && d.ready is bool;
+    }
+
+    function canReadEdition(id) {
+      let d = get(/databases/$(database)/documents/edicoes/$(id)).data;
+      return d.ready == true
+        && (d.access == 'public' || (signedIn() && !isDisabled() && isActiveSubscriber()));
+    }
+
+    match /edicoes/{id} {
+      allow read: if resource.data.ready == true || isStaff();
+      allow create, update: if isStaff() && isValidEdition(request.resource.data);
+      allow delete: if isStaff();
+
+      match /partes/{part} {
+        allow read: if isStaff() || canReadEdition(id);
+        allow create: if isStaff()
+                      && request.resource.data.keys().hasOnly(['data'])
+                      && request.resource.data.data is bytes
+                      && request.resource.data.data.size() <= 1000000;
+        allow update: if false;
+        allow delete: if isStaff();
+      }
+    }
+
     // Qualquer outra coleção: acesso negado (padrão do Firestore).
   }
 }

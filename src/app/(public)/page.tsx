@@ -1,5 +1,6 @@
 import { Reveal } from "@/components/shared/reveal"
 import { AdBanner, WithSideAds } from "@/features/ads/ads"
+import { LatestEdition } from "@/features/editions/components/editions-list"
 import { HomeFeed } from "@/features/news/components/public-views"
 
 export default function HomePage() {
@@ -10,6 +11,8 @@ export default function HomePage() {
       <WithSideAds>
         <HomeFeed />
       </WithSideAds>
+
+      <LatestEdition />
 
       {/* Manifesto */}
       <section className="border-b border-primary-foreground/10 bg-primary text-primary-foreground">

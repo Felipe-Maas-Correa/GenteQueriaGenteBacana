@@ -119,8 +119,11 @@ export function StoredImage({
   // depois de 10 s, desiste e mostra a alternativa.
   useEffect(() => {
     if (!fallback || !data || loaded === src || broken === src) return
-    const timer = window.setTimeout(() => setBroken(src), 10_000)
-    return () => window.clearTimeout(timer)
+    // Aba em segundo plano não carrega fotos: esse tempo não conta.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") setBroken(src)
+    }, 10_000)
+    return () => window.clearInterval(timer)
   }, [fallback, data, src, loaded, broken])
 
   if ((error || broken === src) && fallback) return <>{fallback}</>
@@ -128,6 +131,8 @@ export function StoredImage({
   if (!data) {
     return <span ref={holder} aria-hidden className={cn("block animate-pulse bg-muted", className)} />
   }
+  // Foto do banco já foi baixada aqui: não há por que esperar para mostrar.
+  const mode = isStoredImage(src) ? "eager" : loading
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={data} alt={alt} loading={loading} className={className} onError={() => setBroken(src)} onLoad={() => setLoaded(src)} />
+  return <img src={data} alt={alt} loading={mode} className={className} onError={() => setBroken(src)} onLoad={() => setLoaded(src)} />
 }

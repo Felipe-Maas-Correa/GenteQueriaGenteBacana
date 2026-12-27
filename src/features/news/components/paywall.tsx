@@ -72,7 +72,7 @@ function CensoredText({ className }: { className?: string }) {
 }
 
 /** Aviso "exclusivo para assinantes", com os botões para assinar ou entrar. */
-export function PaywallCard({ partial }: { partial: boolean }) {
+export function PaywallCard({ partial, title }: { partial: boolean; title?: string }) {
   const { user } = useAuth()
   const router = useRouter()
   return (
@@ -82,7 +82,7 @@ export function PaywallCard({ partial }: { partial: boolean }) {
         {partial ? "Fim da prévia" : "Exclusivo para assinantes"}
       </p>
       <h2 className="type-h3 mx-auto mt-2 max-w-md text-balance">
-        {partial ? "Continue lendo esta reportagem" : "Esta reportagem é só para assinantes"}
+        {title ?? (partial ? "Continue lendo esta reportagem" : "Esta reportagem é só para assinantes")}
       </h2>
       <p className="mx-auto mt-3 max-w-md text-sm text-contraste-foreground/80">
         Assine o jornal para ler tudo, sem limites, e apoiar o jornalismo feito aqui.
@@ -100,7 +100,7 @@ export function PaywallCard({ partial }: { partial: boolean }) {
             <Link
               href="/login"
               onClick={(event) => {
-                // Depois de entrar, volta para esta notícia.
+                // Depois de entrar, volta para esta página.
                 event.preventDefault()
                 router.push(`/login?next=${encodeURIComponent(location.pathname + location.search)}`)
               }}

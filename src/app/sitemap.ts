@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: absolute("/"), changeFrequency: "hourly", priority: 1 },
     { url: absolute("/noticias"), changeFrequency: "hourly", priority: 0.8 },
+    { url: absolute("/edicoes"), changeFrequency: "weekly", priority: 0.6 },
     ...publishedAtBuild()
       .filter((article) => !isTestSlug(article.slug))
       .map((article) => ({

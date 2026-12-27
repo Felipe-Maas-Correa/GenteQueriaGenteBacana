@@ -48,6 +48,7 @@ import { isEmptyBody } from "../article-body"
 import { StoredImage } from "../image-source"
 import { ArticleCard, articleHref } from "./article-card"
 import { CardSizePicker, SwitchRow } from "./card-controls"
+import { WordImport } from "./word-import"
 import { ArticleView } from "./public-views"
 import { RichTextEditor } from "./rich-text-editor"
 import { routes } from "@/lib/routes"
@@ -301,6 +302,18 @@ export function ArticleForm({ article }: { article?: Article }) {
 
   const titleField = register("title")
 
+  // O editor só lê o texto ao abrir: mudar a "versão" o remonta com o do Word.
+  const [editorVersion, setEditorVersion] = useState(0)
+  const importWord = (word: { title: string; excerpt: string; body: string }) => {
+    if (word.title) {
+      setValue("title", word.title, { shouldDirty: true, shouldValidate: true })
+      if (!slugTouched) setValue("slug", slugify(word.title), { shouldDirty: true })
+    }
+    if (word.excerpt) setValue("excerpt", word.excerpt, { shouldDirty: true })
+    setValue("body", word.body, { shouldDirty: true, shouldValidate: true })
+    setEditorVersion((version) => version + 1)
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -313,6 +326,8 @@ export function ArticleForm({ article }: { article?: Article }) {
       {/* ── Conteúdo ─────────────────────────────────────────── */}
       <div className="space-y-6">
         <Panel title="Texto">
+          <WordImport hasText={!isEmptyBody(values.body ?? "")} onImport={importWord} />
+
           <Field label="Título" required error={errors.title?.message}>
             {(field) => (
               <Textarea
@@ -352,6 +367,7 @@ export function ArticleForm({ article }: { article?: Article }) {
                 name="body"
                 render={({ field: { value, onChange } }) => (
                   <RichTextEditor
+                    key={editorVersion}
                     id={field.id}
                     value={value}
                     onChange={(html) => onChange(isEmptyBody(html) ? "" : html)}

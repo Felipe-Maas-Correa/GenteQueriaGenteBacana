@@ -1,6 +1,7 @@
 import {
   ReceiptIcon,
   BookOpenIcon,
+  BookCopyIcon,
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   MapPinIcon,
@@ -48,6 +49,7 @@ export const adminNavigation: AdminNavGroup[] = [
     label: "Redação",
     items: [
       { label: "Notícias", href: "/admin/noticias", icon: NewspaperIcon },
+      { label: "Edições", href: "/admin/edicoes", icon: BookCopyIcon },
       { label: "Editorias", href: "/admin/editorias", icon: TagsIcon },
       {
         label: "Página inicial",
@@ -82,6 +84,7 @@ export const adminSegmentLabels: Record<string, string> = {
   assinaturas: "Assinaturas",
   editar: "Editar",
   editorias: "Editorias",
+  edicoes: "Edições",
   "guia-de-estilo": "Guia de Estilo",
   configuracoes: "Configurações",
 }
