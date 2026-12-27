@@ -78,7 +78,7 @@ export function HeaderSearch({ className }: { className?: string }) {
         }}
         className={cn(
           "relative items-center",
-          open ? "absolute inset-x-4 top-1/2 z-10 flex -translate-y-1/2 md:static md:inset-auto md:translate-y-0" : "hidden lg:flex"
+          open ? "absolute inset-x-4 top-1/2 z-10 flex -translate-y-1/2 xl:static xl:inset-auto xl:translate-y-0" : "hidden xl:flex"
         )}
       >
         <SearchIcon className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden />
@@ -95,7 +95,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           }}
           placeholder="Pesquisar notícias"
           aria-label="Pesquisar notícias"
-          className="h-9 w-full rounded-full border bg-muted/60 pr-9 pl-9 text-sm outline-none transition-[width,background-color] focus:bg-background focus:ring-3 focus:ring-ring/40 lg:w-52 lg:focus:w-64 [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 w-full rounded-full border bg-muted/60 max-xl:bg-background pr-9 pl-9 text-sm outline-none transition-[width,background-color] focus:bg-background focus:ring-3 focus:ring-ring/40 xl:w-52 xl:focus:w-64 [&::-webkit-search-cancel-button]:hidden"
         />
         {value || open ? (
           <button
@@ -116,7 +116,7 @@ export function HeaderSearch({ className }: { className?: string }) {
           type="button"
           aria-label="Pesquisar notícias"
           onClick={() => setOpen(true)}
-          className="grid size-9 place-items-center rounded-full text-foreground/80 hover:bg-muted lg:hidden"
+          className="grid size-9 place-items-center rounded-full text-foreground/80 hover:bg-muted xl:hidden"
         >
           <SearchIcon className="size-5" />
         </button>

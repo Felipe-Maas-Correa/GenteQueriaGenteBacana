@@ -80,7 +80,7 @@ export function SiteHeader() {
           <Logo size="sm" />
         </Link>
 
-        <nav aria-label="Editorias" className="hidden items-center gap-7 md:flex xl:gap-5">
+        <nav aria-label="Editorias" className="hidden items-center gap-7 lg:flex xl:gap-5">
           {menu.map((editoria) => (
             <EditoriaLink key={editoria.id} slug={editoria.slug} className={navLinkClass}>
               {editoria.name}
@@ -103,7 +103,7 @@ export function SiteHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="md:hidden"
+                className="lg:hidden"
                 aria-label="Abrir menu"
               >
                 <MenuIcon />
@@ -147,13 +147,13 @@ export function SiteHeader() {
           </Sheet>
         </div>
       </div>
-      {/* Celular: editorias numa faixa que rola para os lados. */}
+      {/* Celular e tablet: editorias numa faixa que rola para os lados. */}
       {menu.length ? (
         <nav
           aria-label="Editorias"
-          className="relative border-t md:hidden after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-8 after:bg-gradient-to-l after:from-background after:to-transparent"
+          className="relative border-t lg:hidden after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-8 after:bg-gradient-to-l after:from-background after:to-transparent"
         >
-          <div className="flex snap-x scroll-px-4 gap-6 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex snap-x scroll-px-(--gutter) gap-6 overflow-x-auto px-(--gutter) py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {menu.map((editoria) => (
               <EditoriaLink
                 key={editoria.id}

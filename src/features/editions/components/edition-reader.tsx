@@ -60,7 +60,7 @@ function OpenEdition({ edition }: { edition: Edition }) {
 
   return (
     <>
-      <div className="sticky top-[calc(var(--topbar-h)+0.75rem)] z-20 mx-auto mb-5 flex w-fit items-center gap-1 rounded-full border bg-background/90 p-1 shadow-md backdrop-blur-md max-md:top-[calc(var(--topbar-h)+3.25rem)]">
+      <div className="sticky top-[calc(var(--topbar-h)+0.75rem)] z-20 mx-auto mb-5 flex w-fit items-center gap-1 rounded-full border bg-background/90 p-1 shadow-md backdrop-blur-md max-lg:top-[calc(var(--topbar-h)+3.25rem)]">
         <Button
           variant="ghost"
           size="icon-sm"
