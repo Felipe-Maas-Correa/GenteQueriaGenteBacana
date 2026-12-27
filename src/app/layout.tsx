@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Fraunces, Geist_Mono, Instrument_Sans } from "next/font/google"
 
 import { AppProviders } from "@/components/layout/app-providers"
+import { adsConfig } from "@/lib/ads"
 import { siteConfig } from "@/lib/site"
 
 import "@/styles/globals.css"
@@ -34,6 +35,8 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  // Comprova ao AdSense que o site é do jornal.
+  other: adsConfig.client ? { "google-adsense-account": adsConfig.client } : undefined,
   openGraph: {
     type: "website",
     locale: "pt_BR",

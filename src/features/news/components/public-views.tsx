@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAsync } from "@/hooks/use-async"
 import { EDITORIA_EVENT, scrollToTop, setActiveEditoria, takePendingEditoria } from "@/components/layout/editoria-link"
 import { emitSearch, SEARCH_EVENT, takePendingSearch } from "@/components/layout/header-search"
+import { AdBanner, WithSideAd } from "@/features/ads/ads"
 import { CommentsSection } from "@/features/comments/components/comments-section"
 import { useEditorias } from "@/features/editorias/editorias-context"
 import { useAuth } from "@/features/authentication/auth-context"
@@ -523,9 +524,20 @@ export function ArticleReader({ slug }: { slug: string }) {
     )
   }
 
+  // Notícia fechada não tem texto para quem não assina: o Google não aceita
+  // anúncio em página sem conteúdo (e quem assina não vê anúncio).
+  const showAds = article.access !== "subscribers"
+
   return (
     <article>
-      <ArticleView article={article} />
+      {showAds ? <AdBanner place="top" className="pb-0" /> : null}
+      {showAds ? (
+        <WithSideAd>
+          <ArticleView article={article} />
+        </WithSideAd>
+      ) : (
+        <ArticleView article={article} />
+      )}
 
       <CommentsSection articleId={article.id} articleSlug={article.slug} />
 
@@ -550,6 +562,7 @@ export function ArticleReader({ slug }: { slug: string }) {
           </div>
         </aside>
       ) : null}
+      {showAds ? <AdBanner place="bottom" /> : null}
     </article>
   )
 }
