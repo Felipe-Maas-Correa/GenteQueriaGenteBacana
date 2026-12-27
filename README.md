@@ -172,6 +172,8 @@ Link: https://gentequeridagentebanca.web.app — para testar `out/` localmente: 
 
 Como não há servidor, as páginas com conteúdo do banco usam parâmetros (`/noticia?slug=…`, `/admin/noticias/editar?id=…`), as fotos são lidas direto do Firestore e o cadastro de membros roda no navegador.
 
+O endereço de compartilhar é `/noticia/{slug}`. Antes do build, `scripts/fetch-published.mjs` lê as notícias publicadas e cada uma ganha uma página pronta com título, resumo e foto (o que WhatsApp e Google leem), além do `sitemap.xml`. Notícia publicada depois do último deploy abre normalmente, mas só ganha o cartão com foto no deploy seguinte.
+
 ## Publicação (Vercel)
 
 1. Importe o repositório na Vercel.

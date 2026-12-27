@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, NewspaperIcon, SearchXIcon } from "lucide-react"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -34,6 +34,9 @@ import { ArticleCard, ArticleImage, ArticleMeta, HomeGrid } from "./article-card
 import { leaveArticle } from "../enter-animation"
 import { markArticleRead } from "../read-history"
 import { ExclusiveSeal, LockedArticleBody } from "./paywall"
+import { ShareBar } from "./share-bar"
+import { routes } from "@/lib/routes"
+import { siteConfig } from "@/lib/site"
 
 function NoNews({ message }: { message: string }) {
   return (
@@ -453,16 +456,19 @@ export function ArticleView({
               {article.excerpt}
             </p>
           ) : null}
-          <p className="type-small mt-6 border-t pt-4 text-muted-foreground">
-            {article.author ? (
-              <span className="font-medium text-foreground">Por {article.author}</span>
-            ) : null}
-            {article.author && article.published_at ? " · " : null}
-            {article.published_at ? formatDateTime(article.published_at) : null}
-            {!article.author && !article.published_at
-              ? label(article.editoria)
-              : null}
-          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4">
+            <p className="type-small text-muted-foreground">
+              {article.author ? (
+                <span className="font-medium text-foreground">Por {article.author}</span>
+              ) : null}
+              {article.author && article.published_at ? " · " : null}
+              {article.published_at ? formatDateTime(article.published_at) : null}
+              {!article.author && !article.published_at
+                ? label(article.editoria)
+                : null}
+            </p>
+            {preview ? null : <ShareBar slug={article.slug} title={article.title} />}
+          </div>
         </Reveal>
       </header>
 
@@ -479,9 +485,38 @@ export function ArticleView({
 
       <div className="page-container py-12 sm:py-16">
         <ArticleContent article={article} access={access} />
+        {preview ? null : (
+          <div className="mx-auto mt-12 flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 border-t pt-6 print:hidden">
+            <p className="type-small font-medium">Gostou? Compartilhe com quem precisa saber:</p>
+            <ShareBar slug={article.slug} title={article.title} />
+          </div>
+        )}
       </div>
     </>
   )
+}
+
+/**
+ * Título da aba e endereço oficial da notícia. As páginas prontas já trazem os
+ * dois; aqui valem para quem chega navegando ou por uma notícia recém-publicada.
+ */
+function useArticleHead(article: Article | null | undefined) {
+  const title = article?.title
+  const slug = article?.slug
+  useEffect(() => {
+    if (!title || !slug) return
+    const previousTitle = document.title
+    document.title = `${title} · ${siteConfig.name}`
+    const href = new URL(routes.shareArticle(slug), siteConfig.url).href
+    const existing = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    const link = existing ?? document.head.appendChild(Object.assign(document.createElement("link"), { rel: "canonical" }))
+    link.href = href
+    return () => {
+      // Só desfaz o que ainda é desta notícia: a página nova pode já ter posto o seu.
+      if (document.title === `${title} · ${siteConfig.name}`) document.title = previousTitle
+      if (!existing) link.remove()
+    }
+  }, [title, slug])
 }
 
 export function ArticleReader({ slug }: { slug: string }) {
@@ -493,6 +528,7 @@ export function ArticleReader({ slug }: { slug: string }) {
   useEffect(() => {
     if (openedId) markArticleRead(openedId)
   }, [openedId])
+  useArticleHead(data?.article)
 
   if (loading && !data) {
     return (
@@ -567,9 +603,14 @@ export function ArticleReader({ slug }: { slug: string }) {
   )
 }
 
-/** Lê ?slug= da URL (página /noticia). */
+/**
+ * Página /noticia: lê ?slug= da URL. Também atende /noticia/{slug} quando a
+ * notícia é mais nova que o último build (ver "rewrites" no firebase.json).
+ */
 export function ArticleReaderFromQuery() {
-  const slug = useSearchParams().get("slug") ?? ""
+  const query = useSearchParams().get("slug")
+  const path = usePathname().match(/^\/noticia\/([a-z0-9-]+)\/?$/)?.[1]
+  const slug = query ?? path ?? ""
   // key: trocar de notícia remonta a página (as animações de entrada rodam de novo).
   return <ArticleReader key={slug} slug={slug} />
 }

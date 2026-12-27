@@ -41,6 +41,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# criados por scripts/fetch-published.mjs a cada build
+.published.json
+/public/compartilhar/
+
 # ferramentas locais de desenvolvimento
 .claude/
 

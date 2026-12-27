@@ -11,6 +11,12 @@
       "firebase.json",
       "**/.*"
     ],
+    "rewrites": [
+      {
+        "regex": "^/noticia/[a-z0-9-]+$",
+        "destination": "/noticia.html"
+      }
+    ],
     "headers": [
       {
         "source": "**",

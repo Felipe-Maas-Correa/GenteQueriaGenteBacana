@@ -22,7 +22,8 @@ const types = {
 }
 
 // Cabeçalhos do firebase.json ("**" vale para tudo; "/x/**" para o prefixo).
-const rules = JSON.parse(readFileSync("firebase.json", "utf8")).hosting?.headers ?? []
+const hosting = JSON.parse(readFileSync("firebase.json", "utf8")).hosting ?? {}
+const rules = hosting.headers ?? []
 function headersFor(pathname) {
   const result = {}
   for (const rule of rules) {
@@ -51,6 +52,9 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://x")
   const path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "")
   const candidates = [join(root, path), join(root, `${path}.html`), join(root, path, "index.html")]
+  // Como no Firebase: a regra só vale quando não existe um arquivo com o nome.
+  const rewrite = (hosting.rewrites ?? []).find((rule) => rule.regex && new RegExp(rule.regex).test(url.pathname))
+  if (rewrite) candidates.push(join(root, rewrite.destination))
   const security = headersFor(url.pathname)
   for (const file of candidates) {
     if (file.startsWith(root) && (await exists(file))) {
